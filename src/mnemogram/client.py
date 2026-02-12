@@ -1,11 +1,14 @@
 """Mnemogram API Client"""
 
 import os
+import json
+import hashlib
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 import httpx
 from pathlib import Path
 
+from .cache import TTLCache
 from .exceptions import (
     MnemogramError,
     AuthenticationError,
@@ -28,13 +31,23 @@ from .types import (
 class MnemogramClient:
     """Mnemogram API Client"""
     
-    def __init__(self, api_key: str, base_url: Optional[str] = None):
+    def __init__(
+        self, 
+        api_key: str, 
+        base_url: Optional[str] = None,
+        cache: bool = False,
+        cache_ttl: int = 300,
+        cache_max_entries: int = 100
+    ):
         """
         Initialize the Mnemogram client
         
         Args:
             api_key: Your Mnemogram API key
             base_url: Base URL for the API (defaults to production)
+            cache: Enable client-side caching (default: False)
+            cache_ttl: Cache TTL in seconds (default: 300 = 5 minutes)
+            cache_max_entries: Maximum cache entries (default: 100)
         """
         if not api_key:
             raise ValidationError("API key is required")
@@ -52,6 +65,9 @@ class MnemogramClient:
             },
             timeout=30.0
         )
+        
+        # Initialize cache if enabled
+        self._cache = TTLCache(cache_max_entries, cache_ttl) if cache else None
     
     def __enter__(self):
         return self
@@ -63,15 +79,47 @@ class MnemogramClient:
         """Close the HTTP client"""
         self.client.close()
     
+    def _get_cache_key(self, method: str, endpoint: str, json_data: Optional[Dict] = None) -> str:
+        """Generate a cache key for the request"""
+        key_parts = [method, endpoint]
+        if json_data:
+            # Create deterministic hash of the JSON data
+            json_str = json.dumps(json_data, sort_keys=True)
+            key_parts.append(hashlib.md5(json_str.encode()).hexdigest())
+        return ":".join(key_parts)
+    
+    def _should_cache(self, method: str, endpoint: str) -> bool:
+        """Determine if this request should be cached"""
+        if not self._cache:
+            return False
+        
+        # Only cache GET requests and POST requests for search/recall operations
+        if method == "GET":
+            return True
+        
+        if method == "POST" and ("/search" in endpoint or "/recall" in endpoint):
+            return True
+        
+        return False
+    
     def _make_request(
         self, 
         method: str, 
         endpoint: str, 
         json_data: Optional[Dict] = None,
         files: Optional[Dict] = None,
-        params: Optional[Dict] = None
+        params: Optional[Dict] = None,
+        skip_cache: bool = False
     ) -> Dict[str, Any]:
         """Make an HTTP request to the API"""
+        # Check cache first
+        cache_key = None
+        if not skip_cache and self._should_cache(method, endpoint):
+            cache_key = self._get_cache_key(method, endpoint, json_data)
+            cached_result = self._cache.get(cache_key)
+            if cached_result is not None:
+                return cached_result
+        
         url = f"{self.base_url}/{endpoint.lstrip('/')}"
         
         try:
@@ -101,9 +149,15 @@ class MnemogramClient:
             raise APIError(message, response.status_code, error_data if 'error_data' in locals() else {})
         
         try:
-            return response.json()
+            result = response.json()
         except:
-            return {}
+            result = {}
+        
+        # Cache successful responses for search/recall operations
+        if not skip_cache and cache_key and self._cache:
+            self._cache.set(cache_key, result)
+        
+        return result
     
     def ingest(self, name: str, description: str, file_path: str) -> Memory:
         """
@@ -124,7 +178,7 @@ class MnemogramClient:
             files = {"file": f}
             data = {"name": name, "description": description}
             
-            response_data = self._make_request("POST", "/memories", files=files, params=data)
+            response_data = self._make_request("POST", "/memories", files=files, params=data, skip_cache=True)
         
         return Memory(
             id=response_data["id"],
@@ -222,7 +276,7 @@ class MnemogramClient:
         Returns:
             True if deletion was successful
         """
-        self._make_request("DELETE", f"/memories/{memory_id}")
+        self._make_request("DELETE", f"/memories/{memory_id}", skip_cache=True)
         return True
     
     def get_usage(self) -> Usage:
@@ -280,7 +334,7 @@ class MnemogramClient:
             APIKey object for the created key
         """
         data = {"name": name}
-        response_data = self._make_request("POST", "/api-keys", json_data=data)
+        response_data = self._make_request("POST", "/api-keys", json_data=data, skip_cache=True)
         
         return APIKey(
             id=response_data["id"],
@@ -301,5 +355,30 @@ class MnemogramClient:
         Returns:
             True if revocation was successful
         """
-        self._make_request("DELETE", f"/api-keys/{key_id}")
+        self._make_request("DELETE", f"/api-keys/{key_id}", skip_cache=True)
         return True
+    
+    def clear_cache(self) -> None:
+        """Clear the client-side cache (if caching is enabled)"""
+        if self._cache:
+            self._cache.clear()
+    
+    def get_cache_stats(self) -> Dict[str, Any]:
+        """
+        Get cache statistics
+        
+        Returns:
+            Dictionary with cache statistics
+        """
+        if self._cache:
+            return {
+                **self._cache.stats(),
+                'enabled': True
+            }
+        else:
+            return {
+                'size': 0,
+                'max_entries': 0,
+                'default_ttl': 0,
+                'enabled': False
+            }

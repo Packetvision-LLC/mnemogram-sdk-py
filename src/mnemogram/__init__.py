@@ -1,6 +1,7 @@
 """Mnemogram Python SDK"""
 
 from .client import MnemogramClient
+from .cache import TTLCache
 from .exceptions import (
     MnemogramError,
     AuthenticationError,
@@ -22,6 +23,7 @@ from .types import (
 __version__ = "0.1.0"
 __all__ = [
     "MnemogramClient",
+    "TTLCache",
     "MnemogramError",
     "AuthenticationError", 
     "APIError",

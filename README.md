@@ -54,6 +54,14 @@ client = MnemogramClient(
     base_url="https://api.custom.mnemogram.com"
 )
 
+# Enable client-side caching
+client = MnemogramClient(
+    api_key="your-api-key",
+    cache=True,
+    cache_ttl=300,  # 5 minutes TTL
+    cache_max_entries=100  # Max 100 cached responses
+)
+
 # Using as context manager (recommended)
 with MnemogramClient(api_key="your-api-key") as client:
     # Your operations here
@@ -144,6 +152,42 @@ print(f"Total memories: {usage.total_memories}")
 print(f"Storage used: {usage.total_storage_bytes} bytes")
 print(f"Current period requests: {usage.current_period_requests}")
 ```
+
+## Caching
+
+The SDK supports client-side caching for search and recall operations to improve performance and reduce API calls.
+
+```python
+# Initialize client with caching enabled
+client = MnemogramClient(
+    api_key="your-api-key",
+    cache=True,
+    cache_ttl=300,  # 5 minutes TTL (default)
+    cache_max_entries=100  # Max 100 cached responses (default)
+)
+
+# First call hits the API
+results1 = client.recall("machine learning")
+
+# Second identical call returns cached result
+results2 = client.recall("machine learning")  # From cache
+
+# Check cache statistics
+stats = client.get_cache_stats()
+print(f"Cache size: {stats['size']}")
+print(f"Cache enabled: {stats['enabled']}")
+
+# Clear cache when needed
+client.clear_cache()
+```
+
+**Caching behavior:**
+- Only `search()` and `recall()` operations are cached
+- Cache keys are based on query parameters and endpoint
+- Cache automatically evicts expired entries
+- LRU eviction when max entries exceeded
+- Mutation operations (ingest, delete, etc.) are never cached
+- Thread-safe implementation for concurrent usage
 
 ## Error Handling
 
