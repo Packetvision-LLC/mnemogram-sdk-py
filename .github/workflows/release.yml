@@ -1,0 +1,93 @@
+name: Release package
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_version:
+        description: "Version to publish (must match pyproject.toml and an existing v* tag)"
+        required: true
+        type: string
+      repository:
+        description: "Package index target"
+        required: true
+        default: testpypi
+        type: choice
+        options:
+          - testpypi
+          - pypi
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  validate:
+    name: Validate release inputs and package
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out tagged source
+        uses: actions/checkout@v4
+        with:
+          ref: refs/tags/v${{ inputs.release_version }}
+          fetch-depth: 0
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install release tooling
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .[dev] build twine
+
+      - name: Verify version matches the requested release
+        run: |
+          python - <<'PY'
+          import pathlib, tomllib
+          data = tomllib.loads(pathlib.Path('pyproject.toml').read_text())
+          version = data['project']['version']
+          expected = '${{ inputs.release_version }}'
+          if version != expected:
+              raise SystemExit(f'pyproject.toml version {version!r} does not match requested release {expected!r}')
+          print(f'Validated release version {version}')
+          PY
+
+      - name: Run tests
+        run: python -m pytest -q
+
+      - name: Build distributions
+        run: python -m build
+
+      - name: Check distribution metadata
+        run: python -m twine check dist/*
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ inputs.release_version }}
+          path: dist/*
+
+  publish:
+    name: Publish package
+    needs: validate
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.repository == 'pypi' && 'pypi' || 'testpypi' }}
+      url: ${{ inputs.repository == 'pypi' && 'https://pypi.org/project/mnemogram/' || 'https://test.pypi.org/project/mnemogram/' }}
+    steps:
+      - name: Download validated distributions
+        uses: actions/download-artifact@v4
+        with:
+          name: dist-${{ inputs.release_version }}
+          path: dist
+
+      - name: Publish to TestPyPI
+        if: inputs.repository == 'testpypi'
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          repository-url: https://test.pypi.org/legacy/
+
+      - name: Publish to PyPI
+        if: inputs.repository == 'pypi'
+        uses: pypa/gh-action-pypi-publish@release/v1
