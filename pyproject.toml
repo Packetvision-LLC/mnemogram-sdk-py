@@ -32,7 +32,11 @@ dev = [
     "black",
     "isort",
     "flake8",
+    "build>=1.2.2",
 ]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
