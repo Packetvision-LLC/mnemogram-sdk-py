@@ -8,6 +8,10 @@ A Python SDK for the Mnemogram API - your intelligent memory system for AI agent
 pip install mnemogram-sdk
 ```
 
+## Release workflow
+
+Package publishing is intentionally manual. Maintainers cut an annotated `vX.Y.Z` tag, run the GitHub Actions **Release package** workflow against that tag, validate the artifact on TestPyPI, and only then promote the same version to PyPI. See [docs/releasing.md](docs/releasing.md) for the full release path and GitHub environment requirements.
+
 ## Quick Start
 
 ```python
