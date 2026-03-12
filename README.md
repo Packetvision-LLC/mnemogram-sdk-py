@@ -5,8 +5,10 @@ A Python SDK for the Mnemogram API - your intelligent memory system for AI agent
 ## Installation
 
 ```bash
-pip install mnemogram-sdk
+pip install mnemogram
 ```
+
+The published package name is `mnemogram`. After installation, import the client from the `mnemogram` module:
 
 ## Quick Start
 
