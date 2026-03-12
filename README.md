@@ -448,16 +448,24 @@ cd mnemogram-sdk-py
 pip install -e ".[dev]"
 ```
 
+### Local Validation
+
+```bash
+python -m pip install -e "[dev]"
+python -m pytest
+python -m build
+```
+
 ### Running Tests
 
 ```bash
-pytest tests/
+python -m pytest
 ```
 
-### Type Checking
+### Building the Package
 
 ```bash
-mypy src/mnemogram/
+python -m build
 ```
 
 ## License
