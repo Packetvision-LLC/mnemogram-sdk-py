@@ -381,6 +381,27 @@ async def async_example():
         return results
 ```
 
+## Contributor Workflow
+
+This repo owns its local quality gates via the included `Makefile`.
+
+```bash
+make install-dev
+make lint
+make typecheck
+make test
+make build
+```
+
+What each command does:
+- `make lint` — runs `black --check`, `isort --check-only`, and `flake8` for `src/` and `tests/`
+- `make typecheck` — runs `mypy` against the SDK package in `src/`
+- `make test` — runs the pytest suite
+- `make build` — builds source and wheel distributions with `python -m build`
+- `make check` — runs lint, typecheck, test, and build in sequence
+
+GitHub Actions runs the same commands on pushes and pull requests so local validation matches CI.
+
 ## Examples
 
 See the [examples/](./examples/) directory for complete working examples:
