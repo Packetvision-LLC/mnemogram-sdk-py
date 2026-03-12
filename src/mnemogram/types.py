@@ -1,13 +1,14 @@
 """Type definitions for Mnemogram SDK"""
 
 from dataclasses import dataclass
-from typing import List, Dict, Any, Optional
 from datetime import datetime
+from typing import Any, Dict, List, Optional
 
 
 @dataclass
 class Memory:
     """Represents a memory in Mnemogram"""
+
     id: str
     name: str
     description: str
@@ -18,9 +19,10 @@ class Memory:
     metadata: Optional[Dict[str, Any]] = None
 
 
-@dataclass 
+@dataclass
 class SearchResult:
     """Represents a search result"""
+
     id: str
     content: str
     score: float
@@ -31,6 +33,7 @@ class SearchResult:
 @dataclass
 class Usage:
     """Represents API usage statistics"""
+
     total_requests: int
     total_memories: int
     total_storage_bytes: int
@@ -42,6 +45,7 @@ class Usage:
 @dataclass
 class APIKey:
     """Represents an API key"""
+
     id: str
     name: str
     key: str
@@ -53,6 +57,7 @@ class APIKey:
 @dataclass
 class IngestRequest:
     """Request payload for ingesting a memory"""
+
     name: str
     description: str
     file_path: str
@@ -62,6 +67,7 @@ class IngestRequest:
 @dataclass
 class SearchRequest:
     """Request payload for searching within a memory"""
+
     memory_id: str
     query: str
     limit: Optional[int] = 10
@@ -71,6 +77,7 @@ class SearchRequest:
 @dataclass
 class RecallRequest:
     """Request payload for searching across all memories"""
+
     query: str
     limit: Optional[int] = 10
     threshold: Optional[float] = None
